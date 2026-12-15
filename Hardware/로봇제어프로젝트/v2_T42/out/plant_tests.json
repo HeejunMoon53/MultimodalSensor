@@ -1,0 +1,76 @@
+{
+ "PT1": {
+  "max_err_pct_of_range": 0.16,
+  "passed": true
+ },
+ "PT2": {
+  "q1_max_deg": 100.1,
+  "q2_max_deg": 83.8,
+  "q_end_deg": [
+   -0.02,
+   -0.05
+  ],
+  "T_min": 0.0,
+  "passed": true
+ },
+ "PT3": {
+  "q1_blocked_deg": 10.9,
+  "q2_blocked_deg": 100.4,
+  "q2_free_deg": 93.0,
+  "q1_free_deg": 100.0,
+  "contact_N": 1.55,
+  "passed": true
+ },
+ "PT4": {
+  "loop_width_N": {
+   "0.0": 0.02,
+   "0.15": 1.66,
+   "0.3": 3.23
+  },
+  "passed": true
+ },
+ "PT5": {
+  "theta_err_max_deg": 0.145,
+  "q1_from_eps_rms_deg": 0.191,
+  "passed": true
+ },
+ "PT6": {
+  "effects": {
+   "gravity": {
+    "q1_rms_diff_deg": 28.429,
+    "eps1_rms_diff_pct": 7.4426
+   },
+   "friction": {
+    "q1_rms_diff_deg": 3.917,
+    "eps1_rms_diff_pct": 1.0256
+   },
+   "capstan": {
+    "q1_rms_diff_deg": 4.519,
+    "eps1_rms_diff_pct": 1.183
+   },
+   "slack": {
+    "q1_rms_diff_deg": 0.023,
+    "eps1_rms_diff_pct": 0.0059
+   },
+   "quant": {
+    "q1_rms_diff_deg": 0.133,
+    "eps1_rms_diff_pct": 0.0348
+   },
+   "noise": {
+    "q1_rms_diff_deg": 0.0,
+    "eps1_rms_diff_pct": 0.0502
+   },
+   "delay": {
+    "q1_rms_diff_deg": 0.103,
+    "eps1_rms_diff_pct": 0.0271
+   }
+  },
+  "all_visible": true,
+  "passed": true
+ },
+ "PT7": {
+  "rms_diff_pct": 0.0161,
+  "realtime_factor": 24.9,
+  "passed": true
+ }
+}

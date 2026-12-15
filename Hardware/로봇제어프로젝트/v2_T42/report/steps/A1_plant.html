@@ -1,0 +1,89 @@
+<!-- A1 플랜트 구축과 플랜트 시험. 이 파일을 고친 뒤 build_report.py 를 다시 실행한다. -->
+<section class="step band" id="a1">
+<div class="wrap">
+<h2>A1. 손가락 하나를 "실제 플랜트"로 만들었다: 시험 7개 모두 통과</h2>
+<p class="lead">과제는 시뮬레이션을 쓰려면 비이상성을 넣어 실제 플랜트처럼 다루라고 한다. 그래서 먼저 플랜트를 만들고, 제어기를 붙이기 전에 그 플랜트가 물리적으로 말이 되는지 시험했다. 이후 단계(식별·제어)는 모두 이 플랜트를 "실물"로 보고 진행한다.</p>
+
+<div class="kfig">
+ <div><b>7 / 7</b><span>플랜트 시험 통과 (PT1–PT7)</span></div>
+ <div><b>{{derived.tau_slow}} s</b><span>가장 느린 시정수: 모터 역기전력 감쇠 ÷ 손가락 스프링 강성</span></div>
+ <div><b>{{derived.T_start_dist}} / {{derived.T_start_prox}} N</b><span>원위 / 근위가 움직이기 시작하는 장력 (원위가 먼저 닫힘)</span></div>
+ <div><b>{{PT7.realtime_factor}}×</b><span>실시간보다 빠름 (1 kHz 넘는 실험도 부담 없음)</span></div>
+</div>
+
+<div class="grid2">
+ <figure><img src="out/PT2_poses.png" alt="손가락이 닫히는 자세 4개"><figcaption>계단 입력에서 손가락 자세. 원위 관절이 먼저 굽고(예압이 작아서) 근위가 따라온다.</figcaption></figure>
+ <div>
+  <h3>무엇을 만들었나</h3>
+  <p>모터 → 풀리 → SEA 스프링 → 텐던 → 핀 관절 2개 → 링크 2개. 텐던을 당기면 손가락이 손바닥 쪽으로 닫히고, 관절 스프링이 다시 연다. 텐던은 밀 수 없어서 열 때는 모터가 텐던을 풀어 주고 스프링이 링크를 되돌린다.</p>
+  <div class="scroll"><table class="stack">
+   <thead><tr><th>신호</th><th>뜻</th><th>어디서</th></tr></thead>
+   <tbody>
+    <tr><td>입력 \(u\)</td><td>RX-24F 바퀴 모드 출력 지령, −1 … 1 (0.1 % 단위)</td><td>제어기</td></tr>
+    <tr><td>측정 \(\theta\)</td><td>풀리 각, 퍼텐쇼미터 0.29° 단위, 300° 범위</td><td>모터 내부</td></tr>
+    <tr><td>측정 \(\varepsilon_1, \varepsilon_2\)</td><td>관절마다 붙일 EGaIn 센서 변형률 (지금은 자리 모델)</td><td>손가락 패드</td></tr>
+    <tr><td>측정 Load</td><td>모터 내부 출력 추정값. 전류 측정이 아니라 지령과 거의 같다</td><td>모터 내부</td></tr>
+    <tr><td>정답만</td><td>\(q_1, q_2\), 텐던 장력 \(T\), 접촉력</td><td>시뮬레이션 검증용</td></tr>
+   </tbody>
+  </table></div>
+ </div>
+</div>
+
+<h3 id="a1-model">모델 식: 상태 6개, 입력 1개, 측정 3개</h3>
+<p>상태는 \(x = [\theta,\ \dot\theta,\ q_1,\ \dot q_1,\ q_2,\ \dot q_2]^T\) 이다. 질량-스프링-댐퍼 세 개(풀리, 근위, 원위)가 SEA 스프링으로 이어진 구조라서 강의의 질량-스프링-댐퍼 예제와 같은 꼴이다. 다만 텐던이 밀지 못하고(\(T \ge 0\)), 마찰과 관절 멈춤이 있어 비선형이다.</p>
+<div class="eq">
+\[ J\ddot\theta = \tau_{stall}\,u - B_e\dot\theta - \tau_c\,\mathrm{sgn}(\dot\theta) - r_s T, \qquad B_e = \tau_{stall}/\omega_0 = {{derived.Be}}\ \mathrm{N\,m\,s/rad} \]
+\[ \delta = r_s\theta - r_1 q_1 - r_2 q_2, \qquad T = \max(0,\ k_t\delta + c_t\dot\delta)\quad(\delta>0\ \text{일 때만}) \]
+\[ T_f = T\,e^{-\mu\phi\,\tanh(v_f/v_\varepsilon)},\qquad v_f = r_1\dot q_1 + r_2\dot q_2 \quad\text{(핀 마찰, 캡스턴 식)} \]
+\[ M(q)\ddot q + C(q,\dot q) + K q + \tau_{pre} + B\dot q + g(q) = \begin{bmatrix} r_1 \\ r_2 \end{bmatrix} T_f + \tau_{contact}, \qquad 0 \le q_i \le q_{max} \]
+\[ y = \big[\ \mathrm{Q}_{0.29^\circ}(\theta),\ \ \varepsilon_{pre} - \tfrac{h}{L_{free}} q_1 + v_1,\ \ \varepsilon_{pre} - \tfrac{h}{L_{free}} q_2 + v_2\ \big] \]
+</div>
+<p>MuJoCo 가 관성 \(M(q)\), 중력, 관절 스프링·감쇠·한계, 접촉, 기어 쿨롱 마찰을 적분한다. 모터 토크와 텐던 힘은 Python 에서 매 0.5 ms 계산해 넣는다. 제어기는 2 ms 마다 한 번 \(u\) 를 바꾸고 그 사이에는 그대로 둔다(영차 유지, ZOH). 계산·통신 때문에 1 샘플 늦게 들어간다.</p>
+
+<h3 id="a1-params">파라미터: 어디서 온 값인지 표시</h3>
+<p><span class="src cad">CAD</span> 공개 STEP 실측, <span class="src cat">카탈로그</span> RX-24F 사양, <span class="src asm">가정</span> 은 실물을 만들면 재서 바꿀 값이다. 가정 값은 대부분 스프링·마찰·관성처럼 제어 성능을 좌우하므로 B단계 실측 목록에 그대로 올라간다.</p>
+{{PARAM_TABLE}}
+
+<h3 id="a1-tests">플랜트 시험 결과</h3>
+<div class="grid2">
+ <figure><img src="out/PT1_static.png" alt="PT1"><figcaption><b>PT1 정적 평형</b> {{PT1.passed}} 오차 {{PT1.max_err_pct_of_range}} % (관절 범위 대비, 기준 2 %). 마찰·중력을 끄면 \(k_i q_i + pre_i = r_i T\), \(T = \tau_{stall} u / r_s\) 해석식과 시뮬이 맞는다. 평형까지 25 s 를 기다렸다: 느린 극({{derived.tau_slow}} s) 때문이다.</figcaption></figure>
+ <figure><img src="out/PT2_step.png" alt="PT2"><figcaption><b>PT2 닫힘·열림</b> {{PT2.passed}} 장력은 끝까지 0 이상, 관절은 범위 안. 지령을 0 으로만 하면 기어 마찰·역기전력 때문에 손가락이 거의 안 열린다. 1:193 기어는 손가락 스프링 힘으로 잘 역구동되지 않으므로 모터로 풀어서(−0.1) 연다.</figcaption></figure>
+ <figure><img src="out/PT3_underactuation.png" alt="PT3"><figcaption><b>PT3 저족동 적응</b> {{PT3.passed}} 근위 링크를 장애물이 막으면(q1 = {{PT3.q1_blocked_deg}}°) 원위가 계속 감겨 {{PT3.q2_blocked_deg}}° 까지 간다. 텐던 하나로 관절 두 개를 움직이는 T42 의 형상 적응이 모델에 나온다.</figcaption></figure>
+ <figure><img src="out/PT4_hysteresis.png" alt="PT4"><figcaption><b>PT4 텐던 마찰</b> {{PT4.passed}} 풀리를 천천히 감았다 풀면 당길 때 장력이 더 크다. 고리 폭이 μ 에 비례한다 (μ = 0.15 → {{PT4.loop_width_N.0.15}} N, 0.3 → {{PT4.loop_width_N.0.3}} N). 이 마찰이 A7 DOB 가 상대할 외란이다.</figcaption></figure>
+ <figure><img src="out/PT5_sensors.png" alt="PT5"><figcaption><b>PT5 센서</b> {{PT5.passed}} 퍼텐쇼미터 양자화 오차 최대 {{PT5.theta_err_max_deg}}° (= 0.29°/2). 관절 센서로 거꾸로 구한 q1 오차 RMS {{PT5.q1_from_eps_rms_deg}}°. 관절 센서 기울기 {{derived.sensor_slope_pct_per_deg}} %/°.</figcaption></figure>
+ <figure><img src="out/PT6_toggles.png" alt="PT6"><figcaption><b>PT6 비이상성 켜기·끄기</b> {{PT6.passed}} 모든 항목의 효과가 보인다. 손가락이 위를 향하면 중력이 가장 크다 (링크 무게가 스프링과 비슷한 크기). 기어 마찰·핀 마찰이 그다음이다.</figcaption></figure>
+ <figure><img src="out/PT7_numerics.png" alt="PT7"><figcaption><b>PT7 수치 검증</b> {{PT7.passed}} 적분 간격을 절반으로 줄여도 차이 {{PT7.rms_diff_pct}} %. 0.5 ms 로 충분하다.</figcaption></figure>
+</div>
+
+<h3>이번 단계에서 알게 된 것</h3>
+<ul>
+ <li><b>느린 극이 하나 있다.</b> 풀리에서 본 손가락 강성 \(k_{eff} = r_s^2 / (r_1^2/k_1 + r_2^2/k_2) = {{derived.keff}}\) N·m/rad 가 약해서 역기전력 감쇠 \(B_e\) 와 만나 시정수 {{derived.tau_slow}} s 가 생긴다. 출력 지령만 넣으면(개루프) 반응이 느리다는 뜻이고, 되먹임이 필요한 첫째 이유다.</li>
+ <li><b>시작 장력에 문턱이 있다.</b> 스프링 예압 때문에 장력이 {{derived.T_start_dist}} N(원위), {{derived.T_start_prox}} N(근위)을 넘어야 움직인다. 정적 맵이 데드존을 가진다 → A2 식별에서 동작점을 문턱 위에 잡아야 한다.</li>
+ <li><b>SEA 와 링크 관성이 1–2 Hz 출렁임을 만든다</b> (PT2 의 관절 각 굴곡). 식별 모델 차수를 정할 때 이 공진을 넣을지가 쟁점이 된다.</li>
+ <li><b>중력이 큰 외란이다.</b> 손가락을 위로 세우면 굽을수록 중력이 굽힘을 돕는다. 그리퍼를 아래로 향하게 쓰면 반대로 손가락을 연다.</li>
+ <li><b>관절 센서 설계 조건이 나왔다.</b> 관절이 \(q_{max}\) 까지 굽으면 패드 면이 \(h\,q_{max} = 15.7\) mm 줄어든다. 센서가 늘어지지 않으려면 \(\varepsilon_{pre} L_{free} > h\,q_{max}\) 이어야 해서, 자유 길이 60 mm·예인장 30 % 로 가정했다. 실제 센서를 관절마다 붙일 때 이 조건을 맞춰야 한다.</li>
+</ul>
+
+<div class="lec" id="a1-lec">
+ <h4>강의와 비교</h4>
+ <dl>
+  <dt>P1 Lec1 시스템·제어</dt><dd>시스템 경계 = 모터 입력부터 손가락 끝까지, 환경 = 장애물·중력. 개루프로는 느린 극과 마찰 때문에 원하는 닫힘을 못 맞춘다 → 폐루프가 필요한 이유(외란·모델 불확실성에 강건). 강의의 비선형 예(토크 한계, 쿨롱 마찰, 비선형 스프링)가 여기서 출력 포화, 기어·핀 마찰, 늘어지는 텐던으로 그대로 나온다.</dd>
+  <dt>P1 Lec1 디지털 제어 구성도</dt><dd>D/A = 출력 지령(0.1 % 단위, 2 ms 영차 유지), 플랜트 = 연속 시간 MuJoCo, A/D = 퍼텐쇼미터 0.29° 양자화, 센서 = 관절 EGaIn. 강의 그림의 각 블록이 코드의 한 줄씩에 대응한다.</dd>
+  <dt>P1 Lec3_1 상태공간 모델</dt><dd>상태 = 미래를 정하는 데 필요한 최소 정보. 질량마다 위치·속도 두 개씩, 질량 셋 → 상태 6개. 강의의 질량-스프링-댐퍼 예제(\(m\ddot y + b\dot y + ky = u\))가 세 번 반복되고 SEA 스프링으로 묶인 꼴이다. 아직 비선형 \(\dot x = f(x,u)\) 이고, 선형 \(\dot x = Ax + Bu\) 는 A2–A3 에서 동작점 주변 식별로 얻는다.</dd>
+  <dt>P1 Lec2_2 샘플링·앨리어싱</dt><dd>관절 센서는 TDM 1 kHz 로 읽고 제어는 500 Hz 다. 두 샘플 평균이 앨리어싱 방지 필터 역할을 한다(A2 에서 적용 예정).</dd>
+  <dt>P1 Lec5 영차 유지(ZOH)</dt><dd>제어 입력은 2 ms 동안 일정하다 → 플랜트가 보는 입력은 계단 모양이다. A3 에서 이산화할 때 이 ZOH 등가를 그대로 쓴다.</dd>
+ </dl>
+</div>
+
+<h3>과제 체크리스트에서 이번 단계가 채운 것</h3>
+<ul>
+ <li><b>0절 목표 1</b> 시뮬레이션을 실제 플랜트로 취급 — 비이상성 7종을 넣고 하나씩 효과를 확인(PT6).</li>
+ <li><b>1절</b> 비이상성 포함(센서 잡음, 외란, 포화), 입력·출력·상태·제약 정의 — 위 신호 표와 모델 식.</li>
+</ul>
+
+<div class="todo" id="a1-next">
+ <p><b>다음 단계 A2 시스템 식별</b>: 문턱 위 동작점에서 PRBS·처프를 넣어 \(u \to \theta\) 와 \(u \to \dot\theta\) 전달함수를 최소제곱으로 구한다. 느린 극({{derived.tau_slow}} s)과 SEA 공진(1–2 Hz)을 둘 다 덮는 대역(0.02–10 Hz)이 필요하다.</p>
+ <p><b>정해 주면 좋은 것</b>: ① 손가락 방향 — 위(지금) / 아래 / 중력 끔. ② 관절 센서를 A2 부터 측정에 넣을지, 일단 풀리 각만으로 할지. ③ 가정 값 중 먼저 재 볼 것 — 스프링 강성(k1, k2)이 결과를 가장 크게 바꾼다.</p>
+</div>
+</div>
+</section>

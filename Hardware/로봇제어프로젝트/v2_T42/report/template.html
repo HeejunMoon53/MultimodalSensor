@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T42 손가락 제어 A단계</title>
+<meta name="claude:search" content="A step-by-step lab notebook for a robot control course project: simulating one tendon-driven Yale OpenHand T42 finger in MuJoCo. Each step shows the model equations, parameters with their sources, test figures, pass or fail results and a side-by-side comparison with the lecture material. Dark navy notebook pages with white figure plates and equations.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;800&family=Red+Hat+Text:wght@400;500;700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#121d45;--panel2:#18255a;--ink:#e9ecf8;--dim:#a9b2d6;--rule:#2a3973;--blue:#3b4fd8;--teal:#4fc1c6;--yel:#f7e463;--red:#e8452c}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Red Hat Text","IBM Plex Sans KR","Malgun Gothic",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Red Hat Display","IBM Plex Sans KR",sans-serif;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px);font-weight:800;margin:0 0 12px}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;margin:0 0 8px}
+h3{font-size:20px;font-weight:500;margin:28px 0 8px;color:var(--teal)}
+p,li{max-width:72ch}
+a{color:var(--teal)}
+code{font-family:Consolas,monospace;font-size:.92em;color:var(--yel);overflow-wrap:anywhere}
+.lead{font-size:18px;color:var(--dim);max-width:70ch}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:24px;padding:0;list-style:none}
+.steps li{background:var(--panel);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--dim)}
+.steps li b{display:block;color:var(--ink);font-size:15px}
+.steps li.done{background:var(--blue);color:#dfe4ff}
+.steps li.now{background:var(--panel2);outline:2px solid var(--yel)}
+.scroll{overflow-x:auto}
+nav.scroll{display:flex;gap:6px;flex-wrap:nowrap;margin-top:18px}
+nav.scroll a{flex:none;padding:8px 12px;border-radius:999px;background:var(--panel);text-decoration:none;color:var(--ink);font-size:14px}
+section.step{border-top:1px solid var(--rule)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start}
+figure{margin:0;background:#fff;border-radius:12px;padding:10px}
+figure img{width:100%;height:auto;display:block}
+figcaption{color:#334;font-size:14px;padding:8px 4px 2px}
+.lec{background:var(--panel2);border-radius:14px;padding:18px 20px;margin:18px 0}
+.lec h4{margin:0 0 8px;font-family:"Red Hat Display",sans-serif;font-size:17px;color:var(--yel)}
+.lec dl{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:6px 16px;margin:0}
+.lec dt{color:var(--teal);font-weight:700}
+.lec dd{margin:0}
+@media(max-width:600px){.lec dl{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{color:var(--dim);font-weight:500}
+.src{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12.5px}
+.src.cad{background:#24408f}.src.cat{background:#1d6f73}.src.asm{background:#6b5a10;color:#fff7c2}
+.ok{color:#0b1433;background:var(--teal);padding:1px 8px;border-radius:999px;font-weight:700}
+.ng{color:#fff;background:var(--red);padding:1px 8px;border-radius:999px;font-weight:700}
+.kfig{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:16px 0}
+.kfig div{background:var(--panel);border-radius:12px;padding:12px 14px}
+.kfig b{display:block;font-family:"Red Hat Display",sans-serif;font-size:28px;color:var(--yel);line-height:1.1}
+.kfig span{font-size:14px;color:var(--dim)}
+.eq{background:var(--panel);border-radius:12px;padding:6px 16px;overflow-x:auto}
+.todo{background:#3a1d17;border-radius:12px;padding:14px 18px}
+.todo b{color:var(--yel)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+<script>
+window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]]},chtml:{scale:1.0}};
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>T42 손가락 하나를 시뮬레이션으로 끝까지 제어하기</h1>
+  <p class="lead">MEC799 로봇제어 기말 프로젝트 A단계 기록이다. 텐던 구동 Yale OpenHand T42(Pivot-Pivot) 손가락 1개를 MuJoCo 로 만들고, 과제 1–7절을 한 단계씩 진행하며 강의 내용과 나란히 비교한다. 모든 결과는 시뮬레이션이다.</p>
+  <ol class="steps">
+   <li class="done"><b>A1 플랜트</b>환경 구축·플랜트 시험</li>
+   <li class="now"><b>A2 식별</b>PRBS·처프 → G(z)</li>
+   <li><b>A3 해석</b>실현·안정성·가관측성</li>
+   <li><b>A4 결정론</b>극배치·관측기·LQR</li>
+   <li><b>A5 확률</b>칼만·LQG</li>
+   <li><b>A6 주파수</b>S·T·강건 안정</li>
+   <li><b>A7 DOB</b>속도 루프 외란 관측기</li>
+   <li><b>A8 통합</b>파지·성능 시험</li>
+  </ol>
+  <nav class="scroll" aria-label="섹션">
+   <a href="#a1">A1 플랜트</a><a href="#a1-model">모델 식</a><a href="#a1-params">파라미터</a><a href="#a1-tests">플랜트 시험</a><a href="#a1-lec">강의 비교</a><a href="#a1-next">다음 할 일</a>
+  </nav>
+ </div>
+</header>
+<main>
+<!--STEPS-->
+</main>
+<footer class="band"><div class="wrap" style="color:var(--dim);font-size:14px">원고: <code>Hardware/로봇제어프로젝트/v2_T42/report/steps/</code> · 다시 만들기: <code>python Hardware/로봇제어프로젝트/v2_T42/report/build_report.py</code></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js"></script>
+</body>
+</html>

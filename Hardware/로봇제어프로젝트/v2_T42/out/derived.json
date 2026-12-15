@@ -1,0 +1,9 @@
+{
+ "Be": 0.197,
+ "keff": 0.0737,
+ "tau_slow": 2.67,
+ "T_start_dist": 1.49,
+ "T_start_prox": 2.99,
+ "T_max": 247.6,
+ "sensor_slope_pct_per_deg": 0.262
+}
